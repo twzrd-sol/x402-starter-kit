@@ -59,6 +59,32 @@ export function normalizePayTo(payTo: string): string {
   return payTo;
 }
 
+// Kept in sync with NETWORK_MAP in MerchantExecutor.ts. Duplicated (not
+// imported) to avoid a circular import — MerchantExecutor imports from this
+// module. MerchantExecutor always normalizes `network` to CAIP-2 before this
+// module ever sees it, so NETWORK_ALLOWLIST entries must canonicalize the
+// same way or a documented legacy-name entry silently matches nothing and
+// every payment on that network gets refused.
+const LEGACY_TO_CAIP2: Record<string, string> = {
+  base: 'eip155:8453',
+  'base-sepolia': 'eip155:84532',
+  polygon: 'eip155:137',
+  'polygon-amoy': 'eip155:80002',
+  avalanche: 'eip155:43114',
+  'avalanche-fuji': 'eip155:43113',
+  iotex: 'eip155:4689',
+  sei: 'eip155:1329',
+  'sei-testnet': 'eip155:1328',
+  peaq: 'eip155:3338',
+  solana: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+  'solana-devnet': 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
+};
+
+/** Canonicalize a legacy or CAIP-2 network name to CAIP-2. Unknown names pass through unchanged. */
+export function canonicalizeNetwork(network: string): string {
+  return LEGACY_TO_CAIP2[network] ?? network;
+}
+
 /**
  * Parse bounds from process env.
  * Returns null when no bound knobs are set — PAY_TO_ADDRESS alone does not
@@ -146,7 +172,9 @@ export function evaluatePaymentBounds(
         reason: 'network missing while NETWORK_ALLOWLIST is set',
       };
     }
-    if (!config.networkAllowlist.includes(network)) {
+    const canonicalNetwork = canonicalizeNetwork(network);
+    const canonicalAllowlist = config.networkAllowlist.map(canonicalizeNetwork);
+    if (!canonicalAllowlist.includes(canonicalNetwork)) {
       return {
         ok: false,
         reason: `network "${network}" not in NETWORK_ALLOWLIST`,

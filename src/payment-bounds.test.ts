@@ -95,6 +95,26 @@ describe('evaluatePaymentBounds', () => {
     }
   });
 
+  it('allows a legacy-name allowlist entry against a CAIP-2 merchant network', () => {
+    // Merchant.network is always CAIP-2 (MerchantExecutor normalizes it), but
+    // docs say NETWORK_ALLOWLIST accepts legacy names too — both forms of the
+    // same chain must match, or every payment on a legacy-configured network
+    // gets rejected.
+    const result = evaluatePaymentBounds(
+      { networkAllowlist: ['base-sepolia'] },
+      merchant
+    );
+    assert.equal(result.ok, true);
+  });
+
+  it('allows a CAIP-2 allowlist entry against a legacy-form network field', () => {
+    const result = evaluatePaymentBounds(
+      { networkAllowlist: ['eip155:84532'] },
+      { ...merchant, network: 'base-sepolia' }
+    );
+    assert.equal(result.ok, true);
+  });
+
   it('rejects payload payTo mismatch when enforce enabled', () => {
     const result = evaluatePaymentBounds(
       {
